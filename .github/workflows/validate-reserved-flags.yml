@@ -1,0 +1,44 @@
+name: Validate generated CLI parser compatibility
+on:
+  push:
+    branches: [validation/generated-reserved-flags]
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        cyclopts: ["4.0.0", "4.22.1", "5.7.6"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5e975cc6d4345aa485e4776790a34e581f76199a
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - run: pip install uv && uv sync --locked
+      - run: uv pip install --no-deps 'cyclopts==${{ matrix.cyclopts }}'
+      - name: Reproduce Cyclopts 5 flag regression on previous PR head
+        if: matrix.cyclopts == '5.7.6'
+        run: |
+          git restore --source=446d75a287fe35171c44dddf32c321dc6f2d236e -- fastmcp_slim/fastmcp/cli/generate.py
+          set +e
+          uv run --no-sync pytest tests/cli/test_generate_cli_arguments.py -k test_builtin_flags_do_not_hide_tool_parameters -n 0 > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q '2 failed' baseline.log
+          git restore --source=5e975cc6d4345aa485e4776790a34e581f76199a -- fastmcp_slim/fastmcp/cli/generate.py
+      - name: CLI arguments, generated skills and neighboring client commands
+        run: uv run --no-sync pytest tests/cli/test_generate_cli_arguments.py tests/cli/test_generate_cli.py tests/cli/test_client_commands.py -n 0
+      - name: Static checks
+        run: |
+          uv run --no-sync ruff check fastmcp_slim/fastmcp/cli/generate.py tests/cli/test_generate_cli_arguments.py
+          uv run --no-sync ruff format --check fastmcp_slim/fastmcp/cli/generate.py tests/cli/test_generate_cli_arguments.py
+          uv run --no-sync ty check
