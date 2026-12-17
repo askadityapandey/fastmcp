@@ -42,3 +42,44 @@ jobs:
           uv run --no-sync ruff check fastmcp_slim/fastmcp/cli/generate.py tests/cli/test_generate_cli_arguments.py
           uv run --no-sync ruff format --check fastmcp_slim/fastmcp/cli/generate.py tests/cli/test_generate_cli_arguments.py
           uv run --no-sync ty check
+  released:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cyclopts: ["4.22.1", "5.7.6"]
+    steps:
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Probe latest published FastMCP without a source checkout
+        run: |
+          pip install 'fastmcp==4.2.10' 'cyclopts==${{ matrix.cyclopts }}'
+          cd /tmp
+          cat > probe.py <<'PY'
+          import asyncio, json
+          from importlib.metadata import version
+          from fastmcp import Client, FastMCP
+          try:
+              from fastmcp.cli.generate import generate_cli_script
+          except ImportError:
+              print(json.dumps({"fastmcp": version("fastmcp"), "cyclopts": version("cyclopts"), "generate_cli": "not released"}))
+              raise SystemExit(0)
+          async def main():
+              server = FastMCP("Released probe")
+              received = []
+              @server.tool
+              def release(version: str) -> None:
+                  received.append(version)
+              async with Client(server) as client:
+                  tools = await client.list_tools()
+              source = generate_cli_script("probe", "probe", repr("http://unused/mcp"), set(), tools)
+              namespace = {"__name__": "generated_probe"}
+              exec(compile(source, "<generated>", "exec"), namespace)
+              namespace["CLIENT_SPEC"] = server
+              await namespace["app"].run_async(["call-tool", "release", "--version", "1.2.3"], result_action="return_value")
+              print(json.dumps({"fastmcp": version("fastmcp"), "cyclopts": version("cyclopts"), "received": received}))
+          asyncio.run(main())
+          PY
+          python probe.py
