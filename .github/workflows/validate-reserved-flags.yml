@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install uv && uv sync --locked
-      - run: uv pip install --no-deps 'cyclopts==${{ matrix.cyclopts }}'
+      - run: uv pip install --exclude-newer 2026-12-18 --no-deps 'cyclopts==${{ matrix.cyclopts }}'
       - name: Reproduce Cyclopts 5 flag regression on previous PR head
         if: matrix.cyclopts == '5.7.6'
         run: |
