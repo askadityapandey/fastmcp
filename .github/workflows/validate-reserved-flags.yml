@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5e975cc6d4345aa485e4776790a34e581f76199a
+          ref: d1ecae4c73a3de985bf5ce450d948dfe080470a9
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -34,7 +34,7 @@ jobs:
           cat baseline.log
           test "$status" -ne 0
           grep -q '2 failed' baseline.log
-          git restore --source=5e975cc6d4345aa485e4776790a34e581f76199a -- fastmcp_slim/fastmcp/cli/generate.py
+          git restore --source=d1ecae4c73a3de985bf5ce450d948dfe080470a9 -- fastmcp_slim/fastmcp/cli/generate.py
       - name: CLI arguments, generated skills and neighboring client commands
         run: uv run --no-sync pytest tests/cli/test_generate_cli_arguments.py tests/cli/test_generate_cli.py tests/cli/test_client_commands.py -n 0
       - name: Static checks
